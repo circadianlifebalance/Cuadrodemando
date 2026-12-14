@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Centro de Mando Diario — Carlos López Anguita</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Tipografía base y comportamiento táctil optimizado para tablet */
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Animación suave para el feedback de copiado */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim {
+      animation: fadeSlideIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-amber-400 selection:text-slate-950">
+  <!-- Contenedor principal de la aplicación -->
+  <div id="app" class="min-h-screen flex flex-col">
+
+    <!-- Cabecera superior con fecha, contexto y progreso diario -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              Lunes, 14 de diciembre de 2026
+            </span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700/70">
+              Modo Tablet · Ejecución Diaria
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Centro de Mando Diario — Carlos López Anguita
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Entrenamiento (Fuerza 17:30) · Ecosistema CircAdian™ &amp; TEMPO · Solution Logistics B2B · Checklist del Día
+          </p>
+        </div>
+
+        <!-- Indicador rápido de progreso del día -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 flex items-center gap-4 min-w-[240px]">
+          <div class="flex-1">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="font-medium text-slate-300">Avance del día</span>
+              <span id="headerProgressText" class="font-bold text-amber-400">0% (0/8)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="headerProgressBar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="switchTab('checklist')"
+            class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-semibold text-xs transition cursor-pointer shrink-0"
+          >
+            Ver Tareas
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de navegación táctil por pestañas -->
+      <nav aria-label="Secciones del Centro de Mando" class="max-w-6xl mx-auto px-4 sm:px-6 pb-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800">
+          <button
+            type="button"
+            id="tab-btn-resumen"
+            onclick="switchTab('resumen')"
+            class="tab-btn flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer bg-amber-400 text-slate-950 shadow-sm"
+          >
+            <span>🏋️</span>
+            <span>1. Entreno y Día</span>
+          </button>
+          <button
+            type="button"
+            id="tab-btn-circadian"
+            onclick="switchTab('circadian')"
+            class="tab-btn flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70"
+          >
+            <span>⏱️</span>
+            <span>2. CircAdian™ &amp; TEMPO</span>
+          </button>
+          <button
+            type="button"
+            id="tab-btn-logistics"
+            onclick="switchTab('logistics')"
+            class="tab-btn flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70"
+          >
+            <span>🚚</span>
+            <span>3. Solution Logistics</span>
+          </button>
+          <button
+            type="button"
+            id="tab-btn-checklist"
+            onclick="switchTab('checklist')"
+            class="tab-btn flex items-center justify-center gap-2 py-3 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white hover:bg-slate-800/70"
+          >
+            <span>✅</span>
+            <span>4. Checklist Táctil</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Notificación flotante de copiado / acciones -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none"></div>
+
+    <!-- Contenido principal por pestañas -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+      <!-- =====================================================================
+           PESTAÑA 1: RESUMEN DEL DÍA Y ENTRENAMIENTO
+      ====================================================================== -->
+      <section id="panel-resumen" class="tab-panel space-y-6">
+        <!-- Franja horaria del día -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">07:00 · Cardio</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">No toca hoy</span>
+            </div>
+            <p class="text-base font-bold text-white mb-1">Sin sesión de cardio matinal</p>
+            <p class="text-sm text-slate-400 leading-relaxed">
+              Hoy lunes 14 de diciembre no hay cardio a las 07:00. Aprovecha la primera hora con luz natural externa y foco profundo antes de abrir correos.
+            </p>
+          </div>
+
+          <div class="bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-900 border border-amber-500/40 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-amber-300">17:30 · Fuerza</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950">Sesión Activa</span>
+            </div>
+            <p class="text-base font-bold text-white mb-1">Fuerza — Semana 3 del Ciclo</p>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Énfasis en empuje y tren inferior dominante con margen técnico controlado (<strong class="text-amber-300">RIR 2</strong> en básicos y <strong class="text-amber-300">RIR 2–3</strong> en accesorios).
+            </p>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Canales Separados</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300">2 Contextos</span>
+            </div>
+            <p class="text-xs text-slate-300 mb-1.5">
+              <strong class="text-white">CircAdian™ / TEMPO / Escritura:</strong><br />
+              <span class="text-emerald-300 font-mono text-xs">circadianlifebalance@gmail.com</span>
+            </p>
+            <p class="text-xs text-slate-300">
+              <strong class="text-white">Solution Logistics B2B:</strong><br />
+              <span class="text-sky-300 font-mono text-xs">carlos.lopez.anguita@solution-logistics.es</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Detalle completo del entrenamiento de fuerza de las 17:30 -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">
+                Plan de Fuerza — 17:30 (Semana 3 del Ciclo)
+              </h2>
+              <p class="text-sm text-slate-400 mt-0.5">
+                Calentamiento previo de 10 min (movilidad articular + 2 series de aproximación progresivas). Descansos: <strong class="text-slate-200">2 min en básicos</strong> y <strong class="text-slate-200">60–90 s en accesorios</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="copyText('Sentadilla/Prensa 3x8 (RIR 2, +2,5 a +5 kg si 3x8 RIR 2) | Press banca/mancuernas 3x8-10 (RIR 2, +1 rep o salto de carga si 3x10) | Remo máquina/polea al pecho 3x10 (RIR 2-3, pausa 1s) | Elevaciones laterales + Plancha/Pallof 3x12-15 + 3x30-40s (RIR 3). Descansos: 2 min básicos / 60-90s accesorios.', 'Rutina de fuerza de las 17:30 copiada')"
+              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-xs font-semibold text-amber-300 border border-slate-700 transition cursor-pointer shrink-0"
+            >
+              📋 Copiar rutina rápida
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Ejercicio 1 -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">1. Tren Inferior Dominante</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300">3 × 8 · RIR 2</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Sentadilla o prensa inclinada</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <strong>Progresión:</strong> sube <span class="text-amber-300 font-semibold">+2,5 a +5 kg</span> si completaste las 3 × 8 con RIR 2; si mantienes carga, prioriza velocidad concéntrica controlada.
+              </p>
+              <p class="text-xs text-slate-400">Descanso pautado: 2 minutos (ejercicio básico).</p>
+            </div>
+
+            <!-- Ejercicio 2 -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">2. Empuje Horizontal</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-300">3 × 8–10 · RIR 2</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Press banca o press con mancuernas</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <strong>Progresión:</strong> realiza <span class="text-amber-300 font-semibold">salto de carga</span> si alcanzaste 3 × 10 en la sesión previa; si no, suma <span class="text-amber-300 font-semibold">+1 repetición</span> en las series pendientes.
+              </p>
+              <p class="text-xs text-slate-400">Descanso pautado: 2 minutos (ejercicio básico).</p>
+            </div>
+
+            <!-- Ejercicio 3 -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-400">3. Tirón / Espalda</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-sky-500/15 text-sky-300">3 × 10 · RIR 2–3</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Remo en máquina o polea al pecho</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <strong>Progresión:</strong> aplica <span class="text-sky-300 font-semibold">pausa de 1 segundo</span> en máxima contracción escapular sin balanceo del torso.
+              </p>
+              <p class="text-xs text-slate-400">Descanso pautado: 60–90 segundos.</p>
+            </div>
+
+            <!-- Ejercicio 4 -->
+            <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">4. Hombro Lateral + Core</span>
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300">3 × 12–15 + 3 × 30–40 s · RIR 3</span>
+              </div>
+              <h3 class="text-base font-bold text-white">Elevaciones laterales + Plancha / Pallof</h3>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <strong>Progresión:</strong> elevaciones laterales controladas en 12–15 repeticiones y trabajo anti-rotación/estabilidad de core de 30–40 segundos manteniendo RIR 3.
+              </p>
+              <p class="text-xs text-slate-400">Descanso pautado: 60–90 segundos.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen de prioridades ejecutivas del día -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6">
+          <h2 class="text-base sm:text-lg font-bold text-white mb-3">Prioridades Clave de Hoy (Lunes 14 de diciembre)</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+              <span class="text-xs font-bold text-emerald-400 block mb-1">BLOQUE 1 · TEMPRANO</span>
+              <p class="font-semibold text-white mb-1">TEMPO (DESFASE 0–54 → Timing Map™ + ANCLA)</p>
+              <p class="text-slate-400 text-xs leading-relaxed">Refinar traducción de puntuación 0–54 al Timing Map™ y pulir el check-in NFC ANCLA en sala, con foco exclusivo fitness y separado de Mirolab y LonGeVital.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+              <span class="text-xs font-bold text-sky-400 block mb-1">BLOQUE 2 · MAÑANA</span>
+              <p class="font-semibold text-white mb-1">IA DRIVERS SPRINT60 &amp; Seguimiento B2B</p>
+              <p class="text-slate-400 text-xs leading-relaxed">Enviar primera tanda de correos/mensajes y llamadas de despliegue en 60 días, más avances en Trazabilidad/GS1 Sunrise 2027, Terroir Operativo y Tech2call/Sotavia.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+              <span class="text-xs font-bold text-amber-400 block mb-1">BLOQUE 3 · TARDE (17:30)</span>
+              <p class="font-semibold text-white mb-1">Sesión de Fuerza + Cierre Limpio</p>
+              <p class="text-slate-400 text-xs leading-relaxed">Dejar bandejas cerradas antes de las 17:00 y ejecutar la sesión de fuerza de las 17:30 con progresiones pautadas.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           PESTAÑA 2: ECOSISTEMA CIRCADIAN™, TEMPO Y ESCRITURA
+      ====================================================================== -->
+      <section id="panel-circadian" class="tab-panel hidden space-y-6">
+        <!-- Cabecera de canal -->
+        <div class="bg-slate-900 border border-emerald-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Canal Operativo · Salud, Cronobiología y Escritura</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Ecosistema CircAdian™, TEMPO y Escritura</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Correo: <span class="font-mono text-emerald-300">circadianlifebalance@gmail.com</span> · Substack (*Crónica del Compás*, *Biohacker Pragmático*) · LinkedIn Salud
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="copyText('circadianlifebalance@gmail.com', 'Correo circadianlifebalance@gmail.com copiado')"
+            class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition cursor-pointer shrink-0"
+          >
+            ✉️ Copiar correo
+          </button>
+        </div>
+
+        <!-- TEMPO + Cronofase/TRINITY -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- TEMPO -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-white">TEMPO — Mejora Continua (Sector Fitness)</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300">Enfoque Fitness</span>
+            </div>
+            <p class="text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">
+              Independiente de Mirolab y LonGeVital, y separado del núcleo tecnológico principal de CircAdian™.
+            </p>
+            <ul class="space-y-2 text-sm text-slate-300 list-disc pl-5">
+              <li>
+                <strong>DESFASE (escala 0–54) → Timing Map™:</strong> refinar la traducción directa de la puntuación en 0–54 hacia las ventanas prácticas de entrenamiento y recuperación del socio.
+              </li>
+              <li>
+                <strong>Check-in NFC ANCLA en sala:</strong> pulir el recorrido rápido al entrar al centro deportivo para que sea fluido, breve y accionable en el día a día.
+              </li>
+            </ul>
+          </div>
+
+          <!-- Cronofase, TRINITY y módulos CircAdian™ -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-white">Cronofase, TRINITY y Módulos CircAdian™</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">Seguimiento</span>
+            </div>
+            <ul class="space-y-2 text-sm text-slate-300 list-disc pl-5">
+              <li>
+                <strong>Voluntarios Cronofase:</strong> revisar registros y respuestas en <a href="https://circadianlifebalance.github.io/Cronofaselanding/" target="_blank" rel="noopener noreferrer" class="text-emerald-400 underline hover:text-emerald-300">Cronofase Landing</a> y en <span class="font-mono text-xs text-slate-200">circadianlifebalance@gmail.com</span>.
+              </li>
+              <li>
+                <strong>Separación estricta de piezas:</strong> mantener diferenciados <strong class="text-white">ANCLA</strong> (etiquetas NFC de anclaje), <strong class="text-white">ARCA</strong> (pulsera sin pantalla) y <strong class="text-white">Vagus-T</strong> —sin mezclar Vagus-T con ARCA— junto con el marco de <strong class="text-white">TRINITY</strong>.
+              </li>
+              <li>
+                <strong>Libros y publicaciones:</strong> mantener en <span class="text-amber-300 font-medium">standby</span> el libro específico de salud femenina, nervio vago y ritmos biológicos; revisar seguimiento de <em>El reloj que nadie te enseñó a leer</em> y los <strong class="text-white">19 ejemplares</strong> de <em>El atleta que vendió su medalla</em>.
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 3 Ideas listas para copiar y pegar en el chat de escritura -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-base sm:text-lg font-bold text-white">
+                Crónica del Compás &amp; 8 Minutos: El Reloj y el Freno — 3 Ideas para Tu Chat de Escritura
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-400">
+                Pulsa «Copiar prompt» en cualquiera de las 3 ideas y pégalo directamente en tu chat de escritura para desarrollar el artículo o el guion de 8 minutos.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Idea 1 -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">
+                  Idea 1 · Perimenopausia y Menopausia
+                </span>
+                <h4 class="text-sm font-bold text-white leading-snug">
+                  Regulación autonómica y ventanas de luz/descanso en perimenopausia y menopausia sin tecnicismos clínicos
+                </h4>
+                <p id="prompt-idea-1" class="text-xs text-slate-300 bg-slate-900 border border-slate-800/80 rounded-lg p-3 leading-relaxed">
+                  Desarrolla un artículo para Crónica del Compás y el guion de 8 Minutos: El Reloj y el Freno sobre la regulación autonómica y las ventanas prácticas de luz y descanso en perimenopausia y menopausia. Escríbelo en tono cercano, claro y cotidiano, evitando tecnicismos clínicos densos y centrándote en señales reales del día a día.
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick="copyFromElement('prompt-idea-1', 'Idea 1 copiada para tu chat de escritura')"
+                class="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-semibold text-xs transition cursor-pointer"
+              >
+                📋 Copiar prompt — Idea 1
+              </button>
+            </div>
+
+            <!-- Idea 2 -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300">
+                  Idea 2 · Energía y Descanso
+                </span>
+                <h4 class="text-sm font-bold text-white leading-snug">
+                  Sincronización circadiana de la energía diaria y cómo evitar picos vespertinos que frenan el descanso
+                </h4>
+                <p id="prompt-idea-2" class="text-xs text-slate-300 bg-slate-900 border border-slate-800/80 rounded-lg p-3 leading-relaxed">
+                  Redacta un enfoque práctico para Crónica del Compás y 8 Minutos: El Reloj y el Freno sobre cómo sincronizar la energía a lo largo del día y evitar los picos de activación vespertina que frenan el descanso nocturno. Incluye pasos sencillos para aplicar hoy mismo sin caer en jerga médica complicada.
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick="copyFromElement('prompt-idea-2', 'Idea 2 copiada para tu chat de escritura')"
+                class="w-full py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-semibold text-xs transition cursor-pointer"
+              >
+                📋 Copiar prompt — Idea 2
+              </button>
+            </div>
+
+            <!-- Idea 3 -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-4">
+              <div class="space-y-2">
+                <span class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300">
+                  Idea 3 · Ritmos y Tono Vagal
+                </span>
+                <h4 class="text-sm font-bold text-white leading-snug">
+                  Ritmos biológicos aplicados al rendimiento cotidiano y tono vagal desde una perspectiva práctica y clara
+                </h4>
+                <p id="prompt-idea-3" class="text-xs text-slate-300 bg-slate-900 border border-slate-800/80 rounded-lg p-3 leading-relaxed">
+                  Crea el esquema y borrador para Crónica del Compás y 8 Minutos: El Reloj y el Freno conectando los ritmos biológicos con el rendimiento cotidiano y el tono vagal desde una perspectiva práctica, accesible y sin tecnicismos clínicos, con ejemplos concretos de mañana, tarde y noche.
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick="copyFromElement('prompt-idea-3', 'Idea 3 copiada para tu chat de escritura')"
+                class="w-full py-2.5 px-3 rounded-xl bg-sky-400 hover:bg-sky-300 active:scale-[0.98] text-slate-950 font-semibold text-xs transition cursor-pointer"
+              >
+                📋 Copiar prompt — Idea 3
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           PESTAÑA 3: SOLUTION LOGISTICS Y DESARROLLO B2B
+      ====================================================================== -->
+      <section id="panel-logistics" class="tab-panel hidden space-y-6">
+        <!-- Cabecera de canal -->
+        <div class="bg-slate-900 border border-sky-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Canal Operativo · Logística, Trazabilidad y B2B</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">Solution Logistics y Desarrollo B2B</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+              Correo: <span class="font-mono text-sky-300">carlos.lopez.anguita@solution-logistics.es</span> · LinkedIn Logística
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="copyText('carlos.lopez.anguita@solution-logistics.es', 'Correo carlos.lopez.anguita@solution-logistics.es copiado')"
+            class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-semibold transition cursor-pointer shrink-0"
+          >
+            ✉️ Copiar correo
+          </button>
+        </div>
+
+        <!-- Borrador comercial listo para revisar y copiar (IA DRIVERS SPRINT60) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-500/15 text-sky-300">
+                  IA DRIVERS SPRINT60 · Despliegue Acotado a 60 Días
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300">
+                  Sin usar «piloto» · Nomenclatura controlada
+                </span>
+              </div>
+              <h3 class="text-base sm:text-lg font-bold text-white">
+                Borrador de Correo Comercial — Primera Tanda de la Semana
+              </h3>
+              <p class="text-xs text-slate-400">
+                Ejecuta hoy el envío de la primera tanda de correos/mensajes y llamadas. Revisa, adapta el nombre y copia con un toque.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="copyFromElement('emailDraftBody', 'Borrador de correo comercial copiado al portapapeles')"
+              class="px-4 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 active:scale-[0.98] text-slate-950 font-bold text-xs transition cursor-pointer shrink-0"
+            >
+              📋 Copiar borrador de correo
+            </button>
+          </div>
+
+          <pre id="emailDraftBody" class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-4 sm:p-5 leading-relaxed">Asunto: Reforzar seguridad vial y eficiencia de flota en 60 días — [Nombre de la Empresa]
+
+Hola [Nombre],
+
+En las operaciones de transporte y reparto, cada incidencia en carretera o desvío operativo impacta de forma directa en los plazos, el coste por kilómetro y la tranquilidad del equipo.
+
+Desde Solution Logistics estamos activando un formato de despliegue acotado a 60 días centrado en seguridad vial, reducción de siniestralidad y eficiencia operativa, apoyado en un diagnóstico estructurado previo para detectar dónde se concentran los mayores riesgos y oportunidades de mejora de la flota desde el primer mes.
+
+La idea es trabajar con un alcance claro, medible y sin frenar la operativa diaria, evaluando resultados concretos al cierre de los 60 días.
+
+¿Te encaja que la próxima semana hagamos una llamada breve de 15 minutos para ver cómo opera vuestra flota actual y valorar si este formato de 60 días aporta valor en [Nombre de la Empresa]?
+
+Un saludo,
+
+Carlos López Anguita
+Solution Logistics
+carlos.lopez.anguita@solution-logistics.es</pre>
+        </div>
+
+        <!-- Otros frentes de Solution Logistics -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Trazabilidad, Terroir Operativo y Huellas Invisibles -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="text-base font-bold text-white">Trazabilidad, Terroir Operativo y Huellas Invisibles</h3>
+            <ul class="space-y-2.5 text-sm text-slate-300 list-disc pl-5">
+              <li>
+                <strong>Consultas y oportunidades activas:</strong> hacer seguimiento manteniendo con precisión los <strong class="text-white">25 años de experiencia en logística</strong> y la <strong class="text-white">etapa reciente implantando trazabilidad</strong>.
+              </li>
+              <li>
+                <strong>GS1 Sunrise 2027 (códigos 2D/QR):</strong> preparar argumentos prácticos sobre la transición de códigos tradicionales a 2D/QR en almacén y cadena de suministro.
+              </li>
+              <li>
+                <strong>Terroir Operativo &amp; Huellas Invisibles:</strong> impulsar acciones de difusión de la preventa de <em>Terroir Operativo</em> y redactar el borrador de la próxima entrega de <em>Huellas Invisibles</em>.
+              </li>
+            </ul>
+          </div>
+
+          <!-- Tech2call y Sotavia -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="text-base font-bold text-white">Tech2call y Sotavia — Seguimiento Territorial</h3>
+            <p class="text-xs sm:text-sm text-slate-400">
+              Realizar llamadas o correos de seguimiento para avanzar conversaciones y próximas reuniones en las tres plazas prioritarias:
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                <span class="text-xs font-bold text-sky-400 block">Plaza 1</span>
+                <p class="text-sm font-bold text-white mt-0.5">San Sebastián de los Reyes</p>
+                <p class="text-xs text-slate-400 mt-1">Revisar estado de contacto y agendar siguiente paso para Tech2call / Sotavia.</p>
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                <span class="text-xs font-bold text-sky-400 block">Plaza 2</span>
+                <p class="text-sm font-bold text-white mt-0.5">Torrejón de Ardoz</p>
+                <p class="text-xs text-slate-400 mt-1">Dar seguimiento a interlocutores y validar ventana de conversación.</p>
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                <span class="text-xs font-bold text-sky-400 block">Plaza 3</span>
+                <p class="text-sm font-bold text-white mt-0.5">Vigo</p>
+                <p class="text-xs text-slate-400 mt-1">Confirmar avance y fijar próxima acción de seguimiento B2B/municipal.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           PESTAÑA 4: CHECKLIST TÁCTIL DE EJECUCIÓN DEL DÍA
+      ====================================================================== -->
+      <section id="panel-checklist" class="tab-panel hidden space-y-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white">Checklist Táctil del Día</h2>
+              <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+                Toca cada tarea para marcarla como completada. Tu progreso se guarda automáticamente en este navegador/tablet.
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="resetChecklist()"
+              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-xs font-semibold text-slate-300 border border-slate-700 transition cursor-pointer shrink-0"
+            >
+              🔄 Reiniciar checklist
+            </button>
+          </div>
+
+          <!-- Barra de progreso detallada -->
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <span class="font-semibold text-slate-200">Completado hoy (Lunes 14 de diciembre)</span>
+              <span id="checklistStats" class="font-bold text-amber-400">0 de 8 tareas (0%)</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div id="checklistBar" class="h-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Contenedor dinámico de casillas táctiles -->
+          <div id="checklistItems" class="space-y-3"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Pie de página discreto -->
+    <footer class="border-t border-slate-900 py-4 px-4 sm:px-6 text-center text-xs text-slate-500">
+      Centro de Mando Diario — Carlos López Anguita · Lunes 14 de diciembre de 2026 · Persistencia local activa
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * Definición de las tareas del día para el checklist táctil con persistencia en localStorage.
+     * Clave única por fecha para facilitar la actualización diaria de la aplicación.
+     */
+    const STORAGE_KEY = 'centro_mando_checklist_2026_12_14';
+
+    const DAILY_TASKS = [
+      {
+        id: 'tempo-desfase-timing-ancla',
+        area: 'CircAdian™ / TEMPO',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300',
+        title: 'Refinar traducción DESFASE (0–54) → Timing Map™ y check-in NFC ANCLA en TEMPO',
+        detail: 'Enfoque exclusivo sector fitness, independiente de Mirolab y LonGeVital y separado del núcleo de CircAdian™.'
+      },
+      {
+        id: 'cronofase-trinity-modulos',
+        area: 'CircAdian™',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300',
+        title: 'Revisar voluntarios en Cronofase y mantener separados ANCLA, ARCA y Vagus-T',
+        detail: 'Consultar circadianlifebalance@gmail.com, libro específico en standby y seguimiento de ejemplares/ediciones.'
+      },
+      {
+        id: 'cronicas-escritura',
+        area: 'Escritura',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300',
+        title: 'Preparar ángulo/borrador para Crónica del Compás & 8 Minutos: El Reloj y el Freno',
+        detail: 'Copiar una de las 3 ideas y trabajarla en el chat correspondiente sin tecnicismos clínicos.'
+      },
+      {
+        id: 'sprint60-envio-llamadas',
+        area: 'Solution Logistics',
+        badgeClass: 'bg-sky-500/15 text-sky-300',
+        title: 'Ejecutar primera tanda de correos/mensajes y llamadas de despliegue en 60 días',
+        detail: 'Canal carlos.lopez.anguita@solution-logistics.es · Sin usar «piloto» · Nomenclatura controlada.'
+      },
+      {
+        id: 'trazabilidad-gs1-terroir',
+        area: 'Trazabilidad',
+        badgeClass: 'bg-sky-500/15 text-sky-300',
+        title: 'Hacer seguimiento de trazabilidad, GS1 Sunrise 2027, Terroir Operativo y Huellas Invisibles',
+        detail: 'Reflejar con precisión 25 años en logística y etapa reciente implantando trazabilidad.'
+      },
+      {
+        id: 'tech2call-sotavia-plazas',
+        area: 'Tech2call / Sotavia',
+        badgeClass: 'bg-sky-500/15 text-sky-300',
+        title: 'Dar seguimiento en San Sebastián de los Reyes, Torrejón de Ardoz y Vigo',
+        detail: 'Registrar próximos pasos de contacto y llamadas comerciales.'
+      },
+      {
+        id: 'cierre-bandejas-1700',
+        area: 'Organización',
+        badgeClass: 'bg-amber-500/15 text-amber-300',
+        title: 'Cerrar bandejas y pendientes antes de las 17:00',
+        detail: 'Dejar listo el entorno de trabajo antes de la sesión vespertina.'
+      },
+      {
+        id: 'fuerza-1730-semana3',
+        area: 'Entrenamiento 17:30',
+        badgeClass: 'bg-amber-500/15 text-amber-300',
+        title: 'Completar sesión de Fuerza (Semana 3) con RIR 2 y progresiones pautadas',
+        detail: 'Sentadilla/prensa 3x8, Press banca/mancuernas 3x8-10, Remo 3x10 + pausa 1s, Elevaciones laterales + Core.'
+      }
+    ];
+
+    /**
+     * Cambia entre las pestañas principales del Centro de Mando.
+     */
+    function switchTab(tabName) {
+      const panels = document.querySelectorAll('.tab-panel');
+      panels.forEach((panel) => {
+        panel.classList.add('hidden');
+      });
+
+      const activePanel = document.getElementById(`panel-${tabName}`);
+      if (activePanel) {
+        activePanel.classList.remove('hidden');
+      }
+
+      const buttons = document.querySelectorAll('.tab-btn');
+      buttons.forEach((btn) => {
+        btn.classList.remove('bg-amber-400', 'text-slate-950', 'shadow-sm');
+        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/70');
+      });
+
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-800/70');
+        activeBtn.classList.add('bg-amber-400', 'text-slate-950', 'shadow-sm');
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Lee el estado guardado del checklist desde localStorage de forma segura.
+     */
+    function loadCompletedIds() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.error('Error al leer localStorage:', err);
+        return [];
+      }
+    }
+
+    /**
+     * Guarda el estado del checklist en localStorage de forma segura.
+     */
+    function saveCompletedIds(ids) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+      } catch (err) {
+        console.error('Error al guardar en localStorage:', err);
+      }
+    }
+
+    /**
+     * Alterna el estado completado de una tarea y actualiza la interfaz.
+     */
+    function toggleTask(taskId) {
+      const current = new Set(loadCompletedIds());
+      if (current.has(taskId)) {
+        current.delete(taskId);
+      } else {
+        current.add(taskId);
+      }
+      saveCompletedIds(Array.from(current));
+      renderChecklist();
+      updateProgressUI();
+    }
+
+    /**
+     * Reinicia todas las casillas del checklist diario.
+     */
+    function resetChecklist() {
+      saveCompletedIds([]);
+      renderChecklist();
+      updateProgressUI();
+      showToast('Checklist reiniciado para hoy');
+    }
+
+    /**
+     * Actualiza los indicadores visuales de porcentaje y barras de progreso.
+     */
+    function updateProgressUI() {
+      const completedCount = loadCompletedIds().length;
+      const totalCount = DAILY_TASKS.length;
+      const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+      const headerText = document.getElementById('headerProgressText');
+      const headerBar = document.getElementById('headerProgressBar');
+      const checklistStats = document.getElementById('checklistStats');
+      const checklistBar = document.getElementById('checklistBar');
+
+      if (headerText) headerText.textContent = `${percent}% (${completedCount}/${totalCount})`;
+      if (headerBar) headerBar.style.width = `${percent}%`;
+      if (checklistStats) checklistStats.textContent = `${completedCount} de ${totalCount} tareas (${percent}%)`;
+      if (checklistBar) checklistBar.style.width = `${percent}%`;
+    }
+
+    /**
+     * Renderiza las tarjetas táctiles del checklist con áreas de toque amplias.
+     */
+    function renderChecklist() {
+      const container = document.getElementById('checklistItems');
+      if (!container) return;
+
+      const completedSet = new Set(loadCompletedIds());
+      container.innerHTML = '';
+
+      DAILY_TASKS.forEach((task) => {
+        const isDone = completedSet.has(task.id);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => toggleTask(task.id);
+        card.className = [
+          'w-full text-left p-4 sm:p-5 rounded-2xl border transition cursor-pointer flex items-start gap-4 active:scale-[0.99]',
+          isDone
+            ? 'bg-emerald-950/25 border-emerald-500/40'
+            : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+        ].join(' ');
+
+        card.innerHTML = `
+          <span class="mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center border text-sm font-bold shrink-0 transition ${
+            isDone
+              ? 'bg-emerald-400 border-emerald-400 text-slate-950'
+              : 'bg-slate-900 border-slate-600 text-transparent'
+          }">
+            ✓
+          </span>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${task.badgeClass}">
+                ${task.area}
+              </span>
+              ${isDone ? '<span class="text-xs font-semibold text-emerald-400">Completada</span>' : ''}
+            </div>
+            <p class="text-sm sm:text-base font-semibold leading-snug ${
+              isDone ? 'line-through text-slate-400' : 'text-white'
+            }">
+              ${task.title}
+            </p>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+              ${task.detail}
+            </p>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    /**
+     * Copia un texto al portapapeles utilizando execCommand con respaldo moderno y muestra aviso.
+     */
+    function copyText(text, message = 'Copiado al portapapeles') {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(message);
+      } catch (err) {
+        console.error('Error al copiar texto:', err);
+        showToast('No se pudo copiar automáticamente');
+      }
+    }
+
+    /**
+     * Copia el contenido de texto de un elemento del DOM por su ID.
+     */
+    function copyFromElement(elementId, message) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      copyText(el.textContent.trim(), message);
+    }
+
+    /**
+     * Muestra una notificación visual temporal sin usar alert().
+     */
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      container.innerHTML = '';
+      const toast = document.createElement('div');
+      toast.className = 'toast-anim bg-slate-900 text-white border border-amber-400/50 shadow-xl rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold flex items-center gap-2';
+      toast.innerHTML = `<span class="text-amber-400">✓</span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        if (container.contains(toast)) {
+          container.removeChild(toast);
+        }
+      }, 2400);
+    }
+
+    // Inicialización al cargar la página
+    document.addEventListener('DOMContentLoaded', () => {
+      renderChecklist();
+      updateProgressUI();
+    });
+  </script>
+</body>
+</html>
